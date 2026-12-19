@@ -16,10 +16,15 @@ if(NOT TARGET Qt5::Core)
 endif()
 
 option(WITHOUT_QR_ENCODE "Disable qt qrencode support. (Default is OFF if libqrencode found)" OFF)
-if (NOT WITHOUT_QR_ENCODE)
-    find_package(QREncode)
-    if (NOT QREncode_FOUND)
-        message(WARNING "QT is going to be built without qrencode support because libqrencode was not found. Use -DWITHOUT_QR_ENCODE=ON to suppress this warning")
+string(TOLOWER "${WITH_QRENCODE}" _with_qrencode_lower)
+if(NOT WITHOUT_QR_ENCODE AND (_with_qrencode_lower STREQUAL "auto" OR WITH_QRENCODE))
+    if(_with_qrencode_lower STREQUAL "auto")
+        find_package(QREncode)
+        if(NOT QREncode_FOUND)
+            message(WARNING "QT is going to be built without qrencode support because libqrencode was not found. Use -DWITHOUT_QR_ENCODE=ON or -DWITH_QRENCODE=OFF to suppress this warning")
+        endif()
+    else()
+        find_package(QREncode REQUIRED)
     endif()
 endif()
 
@@ -421,14 +426,16 @@ add_dependencies(qt_libpocketcoinqt resources resources_locale ui_done)
 # Include directory "${CMAKE_CURRENT_BINARY_DIR}/.." because generated files (resources, qm files, processed ui, etc) are
 # located in build tree and are included by other qt files by using "#include <qt/filename>"
 target_include_directories(qt_libpocketcoinqt PRIVATE ${OPENSSL_INCLUDE_DIR} ${Protobuf_INCLUDE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/..)
-if(QREncode_FOUND)
+if(QREncode_FOUND AND NOT WITHOUT_QR_ENCODE AND (_with_qrencode_lower STREQUAL "auto" OR WITH_QRENCODE))
     target_link_libraries(qt_libpocketcoinqt PRIVATE QREncode::qrencode)
     target_include_directories(qt_libpocketcoinqt PRIVATE ${QREncode_INCLUDE_DIRS})
     target_compile_definitions(qt_libpocketcoinqt PRIVATE USE_QRCODE=1)
+    set(USE_QRCODE ON PARENT_SCOPE)
 endif()
 if(TARGET Qt5::DBus)
     target_link_libraries(qt_libpocketcoinqt PRIVATE Qt5::DBus)
     target_compile_definitions(qt_libpocketcoinqt PRIVATE USE_DBUS=1)
+    set(USE_DBUS ON PARENT_SCOPE)
 endif()
 
 # Checks
@@ -475,11 +482,20 @@ if(_POCKETCOIN_QT_STATIC)
 endif()
 
 add_executable(pocketcoin-qt main.cpp)
+set(POCKETCOIN_QT pocketcoin-qt PARENT_SCOPE)
 #if(APPLE)
 #    target_sources(pocketcoin-qt PRIVATE ${POCKETCOIN_MM})
 #endif()
 if(WIN32)
     target_sources(pocketcoin-qt PRIVATE ${POCKETCOIN_RC})
 endif()
-target_link_libraries(pocketcoin-qt PRIVATE qt_libpocketcoinqt ${POCKETCOIN_SERVER} ${POCKETCOIN_UTIL} leveldb libpocketcoin_cli OpenSSL::SSL OpenSSL::Crypto)
+target_link_libraries(pocketcoin-qt
+    PRIVATE
+        qt_libpocketcoinqt
+        ${POCKETCOIN_SERVER}
+        ${POCKETCOIN_UTIL}
+        leveldb
+        libpocketcoin_cli
+        OpenSSL::SSL
+        OpenSSL::Crypto)
 # target_include_directories(pocketcoin-qt PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/..)

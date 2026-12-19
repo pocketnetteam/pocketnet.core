@@ -175,6 +175,7 @@ $(1)_cmake += -DCMAKE_C_COMPILER_TARGET=$(host)
 $(1)_cmake += -DCMAKE_CXX_COMPILER_TARGET=$(host)
 endif
 endif
+$(1)_cmake += $$($(1)_config_opts)
 endef
 
 define int_add_cmds
