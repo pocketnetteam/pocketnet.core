@@ -3,8 +3,10 @@
 # file COPYING or https://opensource.org/license/mit/.
 
 if(NOT MSVC)
-  find_package(PkgConfig REQUIRED)
-  pkg_check_modules(PC_MiniUPnPc QUIET miniupnpc)
+  find_package(PkgConfig QUIET)
+  if(PkgConfig_FOUND)
+    pkg_check_modules(PC_MiniUPnPc QUIET miniupnpc)
+  endif()
 endif()
 
 find_path(MiniUPnPc_INCLUDE_DIR
@@ -74,7 +76,7 @@ if(MiniUPnPc_FOUND AND NOT TARGET MiniUPnPc::MiniUPnPc)
     )
   endif()
   set_property(TARGET MiniUPnPc::MiniUPnPc PROPERTY
-    INTERFACE_COMPILE_DEFINITIONS USE_UPNP=1 $<$<PLATFORM_ID:Windows>:MINIUPNP_STATICLIB>
+    INTERFACE_COMPILE_DEFINITIONS $<$<PLATFORM_ID:Windows>:MINIUPNP_STATICLIB>
   )
 endif()
 

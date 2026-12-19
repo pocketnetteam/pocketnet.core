@@ -15,11 +15,7 @@ project (
         HOMEPAGE_URL "https://github.com/pocketnetteam/"
         )
 
-if(WIN32)
-    set(COPYRIGHT_HOLDERS "The %%s developers")
-else()
-    set(COPYRIGHT_HOLDERS "The %s developers")
-endif()
+set(COPYRIGHT_HOLDERS "The %s developers")
 set(COPYRIGHT_HOLDERS_SUBSTITUTION "${CLIENT_NAME}")
 set(COPYRIGHT_HOLDERS_FINAL "The ${COPYRIGHT_HOLDERS_SUBSTITUTION} developers")
 set(PACKAGE_BUGREPORT "https://github.com/pocketnetteam/pocketnet.core/issues")

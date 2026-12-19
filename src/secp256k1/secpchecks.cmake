@@ -23,7 +23,7 @@ function(secp_int128_check)
             fail here
         #endif
         }" HAS_INT128_TMP)
-    if(HAS_64BIT_ASM_TMP)
+    if(HAS_INT128_TMP)
         set(HAS_INT128 "yes" PARENT_SCOPE)
     else()
         set(HAS_INT128 "no" PARENT_SCOPE)

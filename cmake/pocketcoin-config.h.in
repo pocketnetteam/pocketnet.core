@@ -283,10 +283,10 @@
 #define PACKAGE_BUGREPORT "@PACKAGE_BUGREPORT@"
 
 /* Define to the full name of this package. */
-#define PACKAGE_NAME "@PROJECT_NAME@"
+#define PACKAGE_NAME "@CLIENT_NAME@"
 
 /* Define to the full name and version of this package. */
-#define PACKAGE_STRING "@PROJECT_NAME@ @PROJECT_VERSION@"
+#define PACKAGE_STRING "@CLIENT_NAME@ @PROJECT_VERSION@"
 
 /* Define to the one symbol short name of this package. */
 #define PACKAGE_TARNAME "@PACKAGE_TARNAME@"
@@ -310,6 +310,6 @@
 
 /* UPnP support not compiled if undefined, otherwise value (0 or 1) determines
    default state */
-#cmakedefine USE_UPNP 1
+@USE_UPNP_DEFINE@
 
 #endif //POCKETCOIN_CONFIG_H

@@ -60,15 +60,26 @@ if (NOT DISABLE_WALLET)
     set(ENABLE_WALLET 1)
 endif()
 
-set(WITH_MINIUPNPC CACHE STRING "enable UPNP (default is yes if libminiupnpc is found)" "auto")
-if(WITH_MINIUPNPC)
-    find_package(MiniUPnPc MODULE REQUIRED)
-    if(MiniUPnPc_FOUND)
-        set(USE_UPNP 1)
-    endif()
-endif()
+option(ENABLE_UPNP_DEFAULT "If UPNP is enabled, turn it on at startup (default is no)" OFF)
 
-option(ENABLE_UPNP_DEFAULT "If UPNP is enabled, turn it on at startup (default is no)")
+set(WITH_MINIUPNPC "auto" CACHE STRING "enable UPNP (default is yes if libminiupnpc is found)")
+set_property(CACHE WITH_MINIUPNPC PROPERTY STRINGS "auto" "ON" "OFF")
+unset(USE_UPNP)
+set(USE_UPNP_DEFINE "/* #undef USE_UPNP */")
+string(TOLOWER "${WITH_MINIUPNPC}" _with_miniupnpc_lower)
+if(_with_miniupnpc_lower STREQUAL "auto")
+    find_package(MiniUPnPc MODULE)
+elseif(WITH_MINIUPNPC)
+    find_package(MiniUPnPc MODULE REQUIRED)
+endif()
+if(MiniUPnPc_FOUND AND (_with_miniupnpc_lower STREQUAL "auto" OR WITH_MINIUPNPC))
+    if(ENABLE_UPNP_DEFAULT)
+        set(USE_UPNP 1)
+    else()
+        set(USE_UPNP 0)
+    endif()
+    set(USE_UPNP_DEFINE "#define USE_UPNP ${USE_UPNP}")
+endif()
 
 option(WITH_USDT "Enable tracepoints for Userspace, Statically Defined Tracing." OFF)
 if(WITH_USDT)
@@ -91,10 +102,10 @@ endif ()
 
 option(ENABLE_EXTENDED_FUNCTIONAL_TESTS "enable expensive functional tests when using lcov (default OFF)" OFF)
 
-option(WITH_QRENCODE "enable QR code support (default is yes if qt is enabled and libqrencode is found)" "auto")
-if(WITH_QRENCODE)
-  set(USE_QRCODE TRUE)
-endif()
+set(WITH_QRENCODE "auto" CACHE STRING "enable QR code support (default is yes if qt is enabled and libqrencode is found)")
+set_property(CACHE WITH_QRENCODE PROPERTY STRINGS "auto" "ON" "OFF")
+set(USE_QRCODE OFF)
+set(USE_DBUS OFF)
 
 option(DISABLE_HARDENING "do not attempt to harden the resulting executables (default is to harden when possible)" "auto")
 
@@ -320,7 +331,7 @@ endif()
 
 # Non-posix method from bsd and macos that should be enabled by specific option.
 # Checking for daemon function
-check_cxx_symbol_exists(daemon stdlib.h HAVE_DECL_DAEMON)
+check_cxx_symbol_exists(daemon "unistd.h;stdlib.h" HAVE_DECL_DAEMON)
 #if (HAVE_DECL_DAEMON)
 #    add_compile_definitions(HAVE_DECL_DAEMON=1)
 #endif()
@@ -434,38 +445,40 @@ endif()
 
 include(CheckSourceCompilesWithFlags)
 
-set(SSE41_CXXFLAGS -msse4.1)
-check_cxx_source_compiles_with_flags(
-                            "#include <stdint.h>
-                            #include <immintrin.h>
-                            int main() {
-                                __m128i l = _mm_set1_epi32(0);
-                                return _mm_extract_epi32(l, 3);
-                            }"
-                            ENABLE_SSE41
-                            CXXFLAGS ${SSE41_CXXFLAGS})
+if(NOT MSVC AND CMAKE_SYSTEM_PROCESSOR MATCHES "(x86|AMD64|amd64|i[3-6]86)")
+    set(SSE41_CXXFLAGS -msse4.1)
+    check_cxx_source_compiles_with_flags(
+                                "#include <stdint.h>
+                                #include <immintrin.h>
+                                int main() {
+                                    __m128i l = _mm_set1_epi32(0);
+                                    return _mm_extract_epi32(l, 3);
+                                }"
+                                ENABLE_SSE41
+                                CXXFLAGS ${SSE41_CXXFLAGS})
 
-set(AVX2_CXXFLAGS -mavx -mavx2)
-check_cxx_source_compiles_with_flags( "#include <stdint.h>
-                            #include <immintrin.h>
-                            int main() {
-                                __m256i l = _mm256_set1_epi32(0);
-                                return _mm256_extract_epi32(l, 7);
-                            }"
-                            ENABLE_AVX2
-                            CXXFLAGS ${AVX2_CXXFLAGS})
+    set(AVX2_CXXFLAGS -mavx -mavx2)
+    check_cxx_source_compiles_with_flags( "#include <stdint.h>
+                                #include <immintrin.h>
+                                int main() {
+                                    __m256i l = _mm256_set1_epi32(0);
+                                    return _mm256_extract_epi32(l, 7);
+                                }"
+                                ENABLE_AVX2
+                                CXXFLAGS ${AVX2_CXXFLAGS})
 
-set(SHANI_CXXFLAGS -msse4.1 -msha)
-check_cxx_source_compiles_with_flags( "#include <stdint.h>
-                            #include <immintrin.h>
-                            int main() {
-                                __m128i i = _mm_set1_epi32(0);
-                                __m128i j = _mm_set1_epi32(1);
-                                __m128i k = _mm_set1_epi32(2);
-                                return _mm_extract_epi32(_mm_sha256rnds2_epu32(i, j, k), 0);
-                            }"
-                            ENABLE_SHANI
-                            CXXFLAGS ${SHANI_CXXFLAGS})
+    set(SHANI_CXXFLAGS -msse4.1 -msha)
+    check_cxx_source_compiles_with_flags( "#include <stdint.h>
+                                #include <immintrin.h>
+                                int main() {
+                                    __m128i i = _mm_set1_epi32(0);
+                                    __m128i j = _mm_set1_epi32(1);
+                                    __m128i k = _mm_set1_epi32(2);
+                                    return _mm_extract_epi32(_mm_sha256rnds2_epu32(i, j, k), 0);
+                                }"
+                                ENABLE_SHANI
+                                CXXFLAGS ${SHANI_CXXFLAGS})
+endif()
 
 #[[
 if (ENABLE_GLIBC_BACK_COMPAT)
@@ -971,8 +984,10 @@ if (ENABLE_SSE41)
         #               https://github.com/magic-sph/magic/blob/master/cmake/FindSSE.cmake
         # target_compile_options(${POCKETCOIN_CRYPTO} PRIVATE /arch:SSE4.1)
     else ()
-        target_compile_definitions(${POCKETCOIN_CRYPTO} PRIVATE ENABLE_SSE41)
-        target_compile_options(${POCKETCOIN_CRYPTO} PRIVATE ${SSE41_CXXFLAGS})
+        set_source_files_properties(crypto/sha256_sse41.cpp PROPERTIES
+            COMPILE_DEFINITIONS ENABLE_SSE41
+            COMPILE_OPTIONS "${SSE41_CXXFLAGS}"
+        )
     endif ()
 endif ()
 if (ENABLE_AVX2)
@@ -980,17 +995,21 @@ if (ENABLE_AVX2)
     if (MSVC)
         # target_compile_options(${POCKETCOIN_CRYPTO} PRIVATE /arch:AVX /arch:AVX2)
     else ()
-        target_compile_definitions(${POCKETCOIN_CRYPTO} PRIVATE ENABLE_AVX2)
-        target_compile_options(${POCKETCOIN_CRYPTO} PRIVATE ${AVX2_CXXFLAGS})
+        set_source_files_properties(crypto/sha256_avx2.cpp PROPERTIES
+            COMPILE_DEFINITIONS ENABLE_AVX2
+            COMPILE_OPTIONS "${AVX2_CXXFLAGS}"
+        )
     endif ()
 endif ()
 if (ENABLE_SHANI)
     target_sources(${POCKETCOIN_CRYPTO} PRIVATE crypto/sha256_shani.cpp)
     if (MSVC)
         # target_compile_options(${POCKETCOIN_CRYPTO} PRIVATE /arch:SSE4 /arch:SHA)
-    elseif (CMAKE_SYSTEM_PROCESSOR MATCHES "(x86|AMD64|amd64|i[3-6]86)")
-        target_compile_definitions(${POCKETCOIN_CRYPTO} PRIVATE ENABLE_SHANI)
-        target_compile_options(${POCKETCOIN_CRYPTO} PRIVATE ${SHANI_CXXFLAGS})
+    else ()
+        set_source_files_properties(crypto/sha256_shani.cpp PROPERTIES
+            COMPILE_DEFINITIONS ENABLE_SHANI
+            COMPILE_OPTIONS "${SHANI_CXXFLAGS}"
+        )
     endif ()
 endif ()
 
@@ -1359,6 +1378,7 @@ add_library(${POCKETCOIN_SERVER}
             ${CRYPT32}
             Boost::boost
             $<TARGET_NAME_IF_EXISTS:MiniUPnPc::MiniUPnPc>
+            $<TARGET_NAME_IF_EXISTS:USDT::headers>
         )
 target_include_directories(${POCKETCOIN_SERVER} PRIVATE ${OPENSSL_INCLUDE_DIR} ${Event_INCLUDE_DIRS})
 target_link_libraries(${POCKETCOIN_SERVER} PUBLIC sqlite3 univalue leveldb)
@@ -1482,8 +1502,30 @@ set(POCKETCOIN_TX pocketcoin-tx)
 add_executable(${POCKETCOIN_TX} pocketcoin-tx.cpp)
 target_link_libraries(${POCKETCOIN_TX} PRIVATE ${POCKETCOIN_SERVER} ${POCKETCOIN_UTIL} ${POCKETDB} ${POCKETCOIN_CRYPTO} ${POCKETCOIN_CONSENSUS} univalue sqlite3)
 
+set(POCKETCOIN_QT OFF)
 if(NOT DISABLE_GUI)
     add_subdirectory(qt/)
+endif()
+
+if(DEFINED USE_UPNP)
+    set(pocketcoin_upnp_status "${USE_UPNP}")
+else()
+    set(pocketcoin_upnp_status OFF)
+endif()
+if(ENABLE_WALLET)
+    set(pocketcoin_wallet_status ON)
+else()
+    set(pocketcoin_wallet_status OFF)
+endif()
+if(ENABLE_ZMQ)
+    set(pocketcoin_zmq_status ON)
+else()
+    set(pocketcoin_zmq_status OFF)
+endif()
+if(USE_TESTS)
+    set(pocketcoin_tests_status ON)
+else()
+    set(pocketcoin_tests_status OFF)
 endif()
 
 message("\n")
@@ -1491,25 +1533,18 @@ message("Configure summary")
 message("=================")
 message("Executables:")
 message("  pocketcoind ............................ ${POCKETCOIND}")
-# message("  pocketcoin-node (multiprocess) ......... ${WITH_MULTIPROCESS}")
 message("  pocketcoin-cli ......................... ${POCKETCOIN_CLI}")
 message("  pocketcoin-tx .......................... ${POCKETCOIN_TX}")
-message("  pocketcoin-qt (GUI) .................... ${pocketcoin-qt}")
-if(BUILD_GUI AND WITH_MULTIPROCESS)
-  set(pocketcoin_gui_status ON)
-else()
-  set(pocketcoin_gui_status OFF)
-endif()
-message("  pocketcoin-gui (GUI, multiprocess) ..... ${pocketcoin_gui_status}")
+message("  pocketcoin-qt (GUI) .................... ${POCKETCOIN_QT}")
 message("Optional features:")
-message("  wallet support ......................... ${ENABLE_WALLET}")
-message("  port mapping using UPnP ................ ${USE_UPNP}")
-message("  ZeroMQ ................................. ${ENABLE_ZMQ}")
+message("  wallet support ......................... ${pocketcoin_wallet_status}")
+message("  port mapping using UPnP ................ ${pocketcoin_upnp_status}")
+message("  ZeroMQ ................................. ${pocketcoin_zmq_status}")
 message("  USDT tracing ........................... ${WITH_USDT}")
 message("  QR code (GUI) .......................... ${USE_QRCODE}")
 message("  DBus (GUI, Linux only) ................. ${USE_DBUS}")
 message("Tests:")
-message("  test_pocketcoin ........................ ${USE_TESTS}")
+message("  test_pocketcoin ........................ ${pocketcoin_tests_status}")
 message("")
 message("C++ compiler .......................... ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}, ${CMAKE_CXX_COMPILER}")
 message("\n")
